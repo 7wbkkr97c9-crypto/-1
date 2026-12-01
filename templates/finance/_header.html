@@ -1,0 +1,20 @@
+{% with p=request.path %}
+<div class="fc-header">
+  <a class="fc-logo" href="{% url 'dashboard' %}"><i>₽</i>ФондЦифра</a>
+  <nav class="fc-nav">
+    <a href="{% url 'dashboard' %}" class="{% if p == '/' %}active{% endif %}">Аналитика</a>
+    <a href="{% url 'admin:finance_transaction_changelist' %}" class="{% if '/admin/finance/transaction/' in p %}active{% endif %}">Операции</a>
+    <a href="{% url 'import' %}" class="{% if p == '/import/' %}active{% endif %}">Импорт выписки</a>
+    <a href="{% url 'donations_report' %}" class="{% if '/reports/donations/' in p %}active{% endif %}">Целевые средства</a>
+    <a href="{% url 'quarter_report' %}" class="{% if '/reports/quarter/' in p %}active{% endif %}">Квартальный отчёт</a>
+    <a href="{% url 'generate_document' %}" class="{% if '/documents/' in p %}active{% endif %}">Документы</a>
+    <a href="{% url 'admin:index' %}" class="{% if p == '/admin/' or '/admin/' in p and '/admin/finance/transaction/' not in p %}active{% endif %}">Справочники</a>
+  </nav>
+  {% if user.is_authenticated %}
+  <div class="fc-user">
+    <span>{{ user.get_full_name|default:user.username }}</span>
+    <form method="post" action="{% url 'admin:logout' %}" style="margin:0">{% csrf_token %}<button type="submit">Выйти</button></form>
+  </div>
+  {% endif %}
+</div>
+{% endwith %}

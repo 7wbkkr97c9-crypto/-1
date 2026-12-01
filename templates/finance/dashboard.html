@@ -56,9 +56,10 @@
 {{ monthly_labels|json_script:"m-labels" }}{{ monthly_income|json_script:"m-inc" }}{{ monthly_expense|json_script:"m-exp" }}
 <script src="{% static 'finance/chart.umd.min.js' %}"></script>
 <script>
+Chart.defaults.font.family='Montserrat, system-ui, sans-serif';Chart.defaults.color='#6b7280';
 const j=id=>JSON.parse(document.getElementById(id).textContent);
 new Chart(document.getElementById('monthly'),{type:'bar',data:{labels:j('m-labels'),datasets:[
- {label:'Поступления',data:j('m-inc'),backgroundColor:'#1a7f37'},{label:'Расходы',data:j('m-exp'),backgroundColor:'#cf222e'}]},
- options:{scales:{y:{ticks:{callback:v=>v.toLocaleString('ru-RU')}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.raw.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽'}}}}});
+ {label:'Поступления',data:j('m-inc'),backgroundColor:'#34c47c',borderRadius:6},{label:'Расходы',data:j('m-exp'),backgroundColor:'#f2777a',borderRadius:6}]},
+ options:{scales:{x:{grid:{display:false}},y:{grid:{color:'#eef1f7'},ticks:{callback:v=>v.toLocaleString('ru-RU')}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.raw.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽'}}}}});
 </script>
 {% endblock %}

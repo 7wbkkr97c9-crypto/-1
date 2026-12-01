@@ -1,42 +1,37 @@
-<!doctype html>
+{% load static %}<!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}ФондЦифра{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'finance/theme.css' %}">
 <style>
-:root{--bg:#f6f7f9;--card:#fff;--text:#1f2328;--muted:#656d76;--line:#d8dee4;--accent:#2f5fd0;--green:#1a7f37;--red:#cf222e}
-*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
-header{background:#1f2a44;color:#fff;padding:0 16px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-header b{margin-right:16px;padding:14px 0}header a{color:#dfe6f5;text-decoration:none;padding:14px 10px}header a:hover{color:#fff;background:#ffffff14}
-main{max-width:1200px;margin:0 auto;padding:20px 16px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.kpi .label{color:var(--muted);font-size:13px}.kpi .value{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+:root{--bg:var(--fc-bg);--card:var(--fc-card);--text:var(--fc-text);--muted:var(--fc-muted);--line:var(--fc-line);--accent:var(--fc-accent);--green:var(--fc-green);--red:var(--fc-red)}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 var(--fc-font);background:var(--bg);color:var(--text)}
+main{max-width:1240px;margin:0 auto;padding:24px 20px}
+a{color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--fc-radius);padding:18px 20px;margin-bottom:16px;box-shadow:var(--fc-shadow)}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.kpi .label{color:var(--muted);font-size:13px;font-weight:500}.kpi .value{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
 .pos{color:var(--green)}.neg{color:var(--red)}
-table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.bar{height:6px;background:#e7ebf0;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
-form.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{font-size:13px;color:var(--muted);display:block}
-input,select,button{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
-button{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
-.msg{padding:10px 14px;border-radius:8px;margin-bottom:12px}.msg.success{background:#dafbe1}.msg.error{background:#ffebe9}
-h1{font-size:22px;margin:0 0 16px}h2{font-size:16px;margin:0 0 12px}
-.form p{margin:0 0 12px}.form input,.form select{width:100%;max-width:520px}
-.warn{background:#fff8c5;border-color:#e5d27a}
+table{width:100%;border-collapse:collapse}td,th{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600;font-size:13px}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.bar{height:6px;background:#eef1f7;border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+form.filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end}label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px;font-weight:500}
+input,select,button,textarea{font:inherit;font-size:14px;padding:8px 11px;border:1px solid #d9dfeb;border-radius:8px;background:#fff;color:var(--text)}
+input:focus,select:focus{outline:3px solid var(--fc-accent-soft);border-color:var(--accent)}
+button{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer;font-weight:600}button:hover{background:var(--fc-accent-hover)}
+button.secondary{background:#fff;color:var(--accent);border-color:#cfdafc}button.secondary:hover{background:var(--fc-accent-soft)}
+.msg{padding:12px 16px;border-radius:10px;margin-bottom:14px;border:1px solid transparent}.msg.success{background:var(--fc-green-soft);border-color:#c9eed6}.msg.error{background:var(--fc-red-soft);border-color:#f6caca}
+h1{font-size:24px;font-weight:700;margin:4px 0 18px}h2{font-size:15px;font-weight:600;margin:0 0 12px}
+.form p{margin:0 0 14px}.form input,.form select{width:100%;max-width:520px}.form .helptext{display:block;color:var(--muted);font-size:12px;margin-top:4px}
+.warn{background:var(--fc-yellow-soft);border-color:#f3e2a6}
+small{color:var(--muted)}
+code{background:#f3f5fa;padding:1px 5px;border-radius:5px;font-size:13px}
 </style>
 </head>
 <body>
-<header>
-  <b>ФондЦифра</b>
-  <a href="{% url 'dashboard' %}">Аналитика</a>
-  <a href="{% url 'admin:finance_transaction_changelist' %}">Операции</a>
-  <a href="{% url 'import' %}">Импорт выписки</a>
-  <a href="{% url 'donations_report' %}">Целевые средства</a>
-  <a href="{% url 'quarter_report' %}">Квартальный отчёт</a>
-  <a href="{% url 'generate_document' %}">Документы</a>
-  <a href="{% url 'admin:index' %}">Справочники</a>
-  <a href="{% url 'admin:logout' %}" style="margin-left:auto" onclick="event.preventDefault();document.getElementById('logout').submit()">Выйти</a>
-  <form id="logout" method="post" action="{% url 'admin:logout' %}" style="display:none">{% csrf_token %}</form>
-</header>
+{% include "finance/_header.html" %}
 <main>
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
 {% block content %}{% endblock %}

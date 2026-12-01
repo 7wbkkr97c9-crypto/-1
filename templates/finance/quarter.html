@@ -6,7 +6,7 @@
   <div><label>Квартал</label><select name="q">{% for n in "1234" %}<option value="{{ n }}" {% if n|add:0 == q %}selected{% endif %}>{{ n }} квартал</option>{% endfor %}</select></div>
   <div><label>Год</label><select name="year">{% for y in years %}<option value="{{ y|stringformat:'d' }}" {% if y == year %}selected{% endif %}>{{ y|stringformat:"d" }}</option>{% endfor %}</select></div>
   <button>Показать</button>
-  <button name="format" value="xlsx" style="background:#fff;color:var(--accent)">Скачать Excel</button>
+  <button name="format" value="xlsx" class="secondary">Скачать Excel</button>
 </form>
 <div class="card">
 <h2>{{ org.name }} · {{ q }} квартал {{ year|stringformat:"d" }} года ({{ d_from|date:"d.m.Y" }} – {{ d_to|date:"d.m.Y" }})</h2>

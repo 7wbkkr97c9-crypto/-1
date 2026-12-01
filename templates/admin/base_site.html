@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}{% load static %}
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | ФондЦифра{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'finance/theme.css' %}">{% endblock %}
+{% block dark-mode-vars %}{% endblock %}
+{% block header %}<header id="header">{% include "finance/_header.html" %}</header>{% endblock %}
+{% block nav-sidebar %}{% endblock %}

@@ -18,6 +18,20 @@ admin.site.site_title = "ФондЦифра"
 admin.site.index_title = "Справочники и операции"
 
 
+class NiceTitles:
+    """Человеческие заголовки страниц вместо «Выберите Операция для изменения»."""
+
+    def changelist_view(self, request, extra_context=None):
+        extra_context = {"title": self.model._meta.verbose_name_plural.capitalize(), **(extra_context or {})}
+        return super().changelist_view(request, extra_context)
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        name = self.model._meta.verbose_name.capitalize()
+        title = f"{name}: новая запись" if object_id is None else name
+        extra_context = {"title": title, **(extra_context or {})}
+        return super().changeform_view(request, object_id, form_url, extra_context)
+
+
 def rub(v):
     return f"{v:,.2f}".replace(",", " ").replace(".", ",")
 
@@ -29,13 +43,13 @@ class AccountInline(admin.TabularInline):
 
 
 @admin.register(Organization)
-class OrganizationAdmin(admin.ModelAdmin):
+class OrganizationAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["name", "inn", "director"]
     inlines = [AccountInline]
 
 
 @admin.register(Account)
-class AccountAdmin(admin.ModelAdmin):
+class AccountAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["name", "organization", "kind", "number", "bank_name", "current_balance", "is_active"]
     list_filter = ["organization", "kind", "is_active"]
 
@@ -45,7 +59,7 @@ class AccountAdmin(admin.ModelAdmin):
 
 
 @admin.register(Category)
-class CategoryAdmin(admin.ModelAdmin):
+class CategoryAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["__str__", "kind", "order", "is_transfer", "keywords"]
     list_editable = ["order"]
     list_filter = ["kind", "is_transfer"]
@@ -53,13 +67,13 @@ class CategoryAdmin(admin.ModelAdmin):
 
 
 @admin.register(DocumentKind)
-class DocumentKindAdmin(admin.ModelAdmin):
+class DocumentKindAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["name", "order"]
     list_editable = ["order"]
 
 
 @admin.register(PaymentType)
-class PaymentTypeAdmin(admin.ModelAdmin):
+class PaymentTypeAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["name", "docs", "needs_beneficiary", "order"]
     list_editable = ["order"]
     filter_horizontal = ["required_docs"]
@@ -70,12 +84,12 @@ class PaymentTypeAdmin(admin.ModelAdmin):
 
 
 @admin.register(FundingSource)
-class FundingSourceAdmin(admin.ModelAdmin):
+class FundingSourceAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["name", "is_targeted"]
 
 
 @admin.register(Project)
-class ProjectAdmin(admin.ModelAdmin):
+class ProjectAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["name", "organization", "is_grant", "budget", "received_sum", "spent_sum", "end_date", "is_active"]
     list_filter = ["organization", "is_grant", "is_active"]
     search_fields = ["name"]
@@ -91,7 +105,7 @@ class ProjectAdmin(admin.ModelAdmin):
 
 
 @admin.register(Counterparty)
-class CounterpartyAdmin(admin.ModelAdmin):
+class CounterpartyAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["name", "kind", "inn", "phone", "email"]
     list_filter = ["kind"]
     search_fields = ["name", "inn"]
@@ -181,7 +195,7 @@ class TargetFilter(admin.SimpleListFilter):
 
 
 @admin.register(Transaction)
-class TransactionAdmin(admin.ModelAdmin):
+class TransactionAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["date_short", "account_short", "signed_amount", "counterparty", "docs_status", "payment_type", "funding_source", "category", "short_purpose", "doc_link"]
     list_display_links = ["date_short"]
     list_editable = ["payment_type", "funding_source"]
@@ -270,12 +284,12 @@ class TransactionAdmin(admin.ModelAdmin):
 
 
 @admin.register(DocumentTemplate)
-class DocumentTemplateAdmin(admin.ModelAdmin):
+class DocumentTemplateAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["name", "source", "number_pattern", "file"]
 
 
 @admin.register(GeneratedDocument)
-class GeneratedDocumentAdmin(admin.ModelAdmin):
+class GeneratedDocumentAdmin(NiceTitles, admin.ModelAdmin):
     list_display = ["__str__", "organization", "counterparty", "created_at", "download"]
     list_filter = ["organization", "template"]
     readonly_fields = ["created_at"]
