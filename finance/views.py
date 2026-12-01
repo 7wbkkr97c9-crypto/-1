@@ -271,3 +271,18 @@ def donations_report(request):
             continue
         rows.append({"d": d, "spent": spent, "rest": d.amount - spent, "pct": round(float(spent / d.amount * 100), 1) if d.amount else 0})
     return render(request, "finance/donations.html", {"orgs": orgs, "org_id": org_id, "only_open": only_open, "rows": rows})
+
+
+@staff_member_required
+def protected_media(request, path):
+    """Файлы (сканы, шаблоны, сформированные документы) отдаются только вошедшим пользователям."""
+    from pathlib import Path
+
+    from django.conf import settings
+    from django.http import Http404
+
+    root = Path(settings.MEDIA_ROOT).resolve()
+    full = (root / path).resolve()
+    if root not in full.parents or not full.is_file():
+        raise Http404
+    return FileResponse(open(full, "rb"), as_attachment=True, filename=full.name)

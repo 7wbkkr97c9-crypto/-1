@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Учёт фонда{% endblock %}</title>
+<title>{% block title %}ФондЦифра{% endblock %}</title>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--text:#1f2328;--muted:#656d76;--line:#d8dee4;--accent:#2f5fd0;--green:#1a7f37;--red:#cf222e}
 *{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
@@ -26,7 +26,7 @@ h1{font-size:22px;margin:0 0 16px}h2{font-size:16px;margin:0 0 12px}
 </head>
 <body>
 <header>
-  <b>Учёт фонда</b>
+  <b>ФондЦифра</b>
   <a href="{% url 'dashboard' %}">Аналитика</a>
   <a href="{% url 'admin:finance_transaction_changelist' %}">Операции</a>
   <a href="{% url 'import' %}">Импорт выписки</a>
@@ -34,6 +34,8 @@ h1{font-size:22px;margin:0 0 16px}h2{font-size:16px;margin:0 0 12px}
   <a href="{% url 'quarter_report' %}">Квартальный отчёт</a>
   <a href="{% url 'generate_document' %}">Документы</a>
   <a href="{% url 'admin:index' %}">Справочники</a>
+  <a href="{% url 'admin:logout' %}" style="margin-left:auto" onclick="event.preventDefault();document.getElementById('logout').submit()">Выйти</a>
+  <form id="logout" method="post" action="{% url 'admin:logout' %}" style="display:none">{% csrf_token %}</form>
 </header>
 <main>
 {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}

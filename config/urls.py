@@ -1,5 +1,3 @@
-from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import path
 
@@ -11,5 +9,6 @@ urlpatterns = [
     path("documents/new/", views.generate_document, name="generate_document"),
     path("reports/quarter/", views.quarter_report, name="quarter_report"),
     path("reports/donations/", views.donations_report, name="donations_report"),
+    path("media/<path:path>", views.protected_media, name="media"),
     path("admin/", admin.site.urls),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+]

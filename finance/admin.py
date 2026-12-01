@@ -13,8 +13,8 @@ from .models import (
     Organization, PaymentType, Project, Transaction, TransactionDocument,
 )
 
-admin.site.site_header = "Учёт фонда"
-admin.site.site_title = "Учёт фонда"
+admin.site.site_header = "ФондЦифра"
+admin.site.site_title = "ФондЦифра"
 admin.site.index_title = "Справочники и операции"
 
 
