@@ -1,0 +1,50 @@
+{% extends "finance/base.html" %}{% load humanize static %}
+{% block content %}
+<h1>Финансовая аналитика</h1>
+<form class="card filters" method="get">
+  <div><label>Фонд</label><select name="org"><option value="">Все фонды</option>{% for o in orgs %}<option value="{{ o.pk }}" {% if o.pk|stringformat:"s" == org_id %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select></div>
+  <div><label>С</label><input type="date" name="from" value="{{ d_from|date:'Y-m-d' }}"></div>
+  <div><label>По</label><input type="date" name="to" value="{{ d_to|date:'Y-m-d' }}"></div>
+  <button>Показать</button>
+</form>
+
+{% if uncategorized %}<div class="card warn">Операций без статьи за период: <b>{{ uncategorized }}</b>. <a href="{% url 'admin:finance_transaction_changelist' %}?category__isempty=1">Разнести →</a></div>{% endif %}
+
+<div class="grid">
+  <div class="card kpi"><div class="label">Остаток на {{ d_to|date:"d.m.Y" }}</div><div class="value">{{ total_balance|floatformat:2|intcomma }} ₽</div></div>
+  <div class="card kpi"><div class="label">Поступления за период</div><div class="value pos">{{ income|floatformat:2|intcomma }} ₽</div></div>
+  <div class="card kpi"><div class="label">Расходы за период</div><div class="value neg">{{ expense|floatformat:2|intcomma }} ₽</div></div>
+  <div class="card kpi"><div class="label">Результат</div><div class="value {% if net >= 0 %}pos{% else %}neg{% endif %}">{{ net|floatformat:2|intcomma }} ₽</div></div>
+</div>
+
+<div class="card"><h2>Поступления и расходы по месяцам</h2><canvas id="monthly" height="90"></canvas></div>
+
+<div class="grid">
+  <div class="card"><h2>Остатки по счетам</h2><table>
+    {% for a, b in accounts %}<tr><td>{{ a.organization.name }}<br><small>{{ a.name }}{% if a.number %} · …{{ a.number|slice:"-4:" }}{% endif %}</small></td><td class="num">{{ b|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td>Счета не заведены</td></tr>{% endfor %}
+  </table></div>
+  <div class="card"><h2>Проекты и гранты</h2><table>
+    {% for x in projects %}<tr><td>{{ x.p.name }}{% if x.pct is not None %}<div class="bar"><i style="width:{% if x.pct > 100 %}100{% else %}{{ x.pct|stringformat:'s' }}{% endif %}%"></i></div>{% endif %}</td>
+    <td class="num">{{ x.spent|floatformat:0|intcomma }}{% if x.p.budget %} / {{ x.p.budget|floatformat:0|intcomma }}<br><small>{{ x.pct }}%</small>{% endif %}</td></tr>
+    {% empty %}<tr><td>Нет активных проектов</td></tr>{% endfor %}
+  </table></div>
+</div>
+
+<div class="grid">
+  <div class="card"><h2>Расходы по статьям</h2><table>
+    {% for r in expense_by_cat %}<tr><td>{{ r.name }}<div class="bar"><i style="width:{{ r.pct|stringformat:'s' }}%;background:var(--red)"></i></div></td><td class="num">{{ r.sum|floatformat:2|intcomma }}<br><small>{{ r.pct }}%</small></td></tr>{% empty %}<tr><td>Нет данных</td></tr>{% endfor %}
+  </table></div>
+  <div class="card"><h2>Поступления по статьям</h2><table>
+    {% for r in income_by_cat %}<tr><td>{{ r.name }}<div class="bar"><i style="width:{{ r.pct|stringformat:'s' }}%;background:var(--green)"></i></div></td><td class="num">{{ r.sum|floatformat:2|intcomma }}<br><small>{{ r.pct }}%</small></td></tr>{% empty %}<tr><td>Нет данных</td></tr>{% endfor %}
+  </table></div>
+</div>
+
+{{ monthly_labels|json_script:"m-labels" }}{{ monthly_income|json_script:"m-inc" }}{{ monthly_expense|json_script:"m-exp" }}
+<script src="{% static 'finance/chart.umd.min.js' %}"></script>
+<script>
+const j=id=>JSON.parse(document.getElementById(id).textContent);
+new Chart(document.getElementById('monthly'),{type:'bar',data:{labels:j('m-labels'),datasets:[
+ {label:'Поступления',data:j('m-inc'),backgroundColor:'#1a7f37'},{label:'Расходы',data:j('m-exp'),backgroundColor:'#cf222e'}]},
+ options:{scales:{y:{ticks:{callback:v=>v.toLocaleString('ru-RU')}}},plugins:{tooltip:{callbacks:{label:c=>c.dataset.label+': '+c.raw.toLocaleString('ru-RU',{minimumFractionDigits:2})+' ₽'}}}}});
+</script>
+{% endblock %}

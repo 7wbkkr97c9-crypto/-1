@@ -1,0 +1,17 @@
+{% extends "finance/base.html" %}
+{% block content %}
+<h1>Сформировать документ</h1>
+<div class="card">
+<form method="post" class="form">{% csrf_token %}{{ form.as_p }}<button>Сформировать и скачать .docx</button></form>
+</div>
+<div class="card"><h2>Как сделать шаблон</h2>
+<p>Возьмите свой документ в Word и замените изменяемые места полями в двойных фигурных скобках, затем загрузите файл в <a href="{% url 'admin:finance_documenttemplate_add' %}">Шаблоны документов</a>. Доступные поля:</p>
+<table>
+<tr><td><code>{{ "{{" }} номер }}</code>, <code>{{ "{{" }} дата }}</code>, <code>{{ "{{" }} дата_прописью }}</code></td><td>номер и дата документа</td></tr>
+<tr><td><code>{{ "{{" }} фонд.name }}</code>, <code>фонд.full_name</code>, <code>фонд.inn</code>, <code>фонд.kpp</code>, <code>фонд.ogrn</code>, <code>фонд.address</code>, <code>фонд.director</code>, <code>фонд.director_position</code>, <code>фонд.accountant</code></td><td>реквизиты фонда</td></tr>
+<tr><td><code>счёт.number</code>, <code>счёт.bank_name</code>, <code>счёт.bik</code>, <code>счёт.corr_account</code></td><td>банковские реквизиты фонда</td></tr>
+<tr><td><code>контрагент.name</code>, <code>.inn</code>, <code>.kpp</code>, <code>.address</code>, <code>.account_number</code>, <code>.bank_name</code>, <code>.bik</code>, <code>.representative</code>, <code>.phone</code>, <code>.email</code></td><td>контрагент</td></tr>
+<tr><td><code>операция.сумма</code>, <code>операция.сумма_прописью</code>, <code>операция.дата</code>, <code>операция.назначение</code>, <code>операция.номер_пп</code>, <code>операция.статья</code></td><td>данные платежа</td></tr>
+<tr><td><code>проект.name</code>, <code>проект.budget</code></td><td>проект / грант</td></tr>
+</table></div>
+{% endblock %}

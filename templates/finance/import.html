@@ -1,0 +1,17 @@
+{% extends "finance/base.html" %}{% load humanize %}
+{% block content %}
+<h1>Импорт банковской выписки</h1>
+<div class="card">
+<p>Выгрузите выписку из банк-клиента в формате <b>«для 1С»</b> (обычно файл <code>kl_to_1c.txt</code>). Повторная загрузка того же периода безопасна — дубликаты пропускаются. Статьи подставляются автоматически по ключевым словам (настраиваются в справочнике статей).</p>
+<form method="post" enctype="multipart/form-data" class="form">{% csrf_token %}{{ form.as_p }}<button>Загрузить</button></form>
+</div>
+{% if stats %}
+<div class="card"><h2>Результат</h2>
+<p>Загружено: <b>{{ stats.created }}</b> · дубликатов пропущено: {{ stats.skipped_duplicates }} · не относятся к счёту: {{ stats.skipped_foreign }} · без статьи: {{ stats.uncategorized }}</p>
+<table><tr><th>Дата</th><th class="num">Сумма</th><th>Контрагент</th><th>Статья</th><th>Назначение</th></tr>
+{% for r in stats.rows %}<tr><td>{{ r.date|date:"d.m.Y" }}</td><td class="num {% if r.direction == 'income' %}pos{% else %}neg{% endif %}">{{ r.amount|floatformat:2|intcomma }}</td><td>{{ r.cp }}</td><td>{{ r.category|default:"—" }}</td><td><small>{{ r.purpose }}</small></td></tr>{% endfor %}
+</table>
+<p><a href="{% url 'admin:finance_transaction_changelist' %}?category__isempty=1">Разнести операции без статьи →</a></p>
+</div>
+{% endif %}
+{% endblock %}

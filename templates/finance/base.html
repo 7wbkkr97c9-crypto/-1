@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Учёт фонда{% endblock %}</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--text:#1f2328;--muted:#656d76;--line:#d8dee4;--accent:#2f5fd0;--green:#1a7f37;--red:#cf222e}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{background:#1f2a44;color:#fff;padding:0 16px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+header b{margin-right:16px;padding:14px 0}header a{color:#dfe6f5;text-decoration:none;padding:14px 10px}header a:hover{color:#fff;background:#ffffff14}
+main{max-width:1200px;margin:0 auto;padding:20px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.kpi .label{color:var(--muted);font-size:13px}.kpi .value{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.pos{color:var(--green)}.neg{color:var(--red)}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:6px;background:#e7ebf0;border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--accent)}
+form.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{font-size:13px;color:var(--muted);display:block}
+input,select,button{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff}
+button{background:var(--accent);color:#fff;border-color:var(--accent);cursor:pointer}
+.msg{padding:10px 14px;border-radius:8px;margin-bottom:12px}.msg.success{background:#dafbe1}.msg.error{background:#ffebe9}
+h1{font-size:22px;margin:0 0 16px}h2{font-size:16px;margin:0 0 12px}
+.form p{margin:0 0 12px}.form input,.form select{width:100%;max-width:520px}
+.warn{background:#fff8c5;border-color:#e5d27a}
+</style>
+</head>
+<body>
+<header>
+  <b>Учёт фонда</b>
+  <a href="{% url 'dashboard' %}">Аналитика</a>
+  <a href="{% url 'admin:finance_transaction_changelist' %}">Операции</a>
+  <a href="{% url 'import' %}">Импорт выписки</a>
+  <a href="{% url 'generate_document' %}">Документы</a>
+  <a href="{% url 'admin:index' %}">Справочники</a>
+</header>
+<main>
+{% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+{% block content %}{% endblock %}
+</main>
+</body></html>
