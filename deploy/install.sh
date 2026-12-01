@@ -23,7 +23,9 @@ say "Пользователь и папки"
 id fond >/dev/null 2>&1 || useradd --system --home "$APP" --shell /usr/sbin/nologin fond
 mkdir -p "$DATA/media" "$DATA/static" /var/backups/fond
 chown -R fond:fond "$DATA"
-chmod 750 "$DATA" /var/backups/fond
+# static — общедоступные стили/скрипты (их читает nginx); media — документы и сканы, только для приложения
+chmod 755 "$DATA" "$DATA/static"
+chmod 750 "$DATA/media" /var/backups/fond
 
 say "Скачиваю программу"
 if [ -d "$APP/.git" ]; then
@@ -71,6 +73,7 @@ run() { sudo -u fond bash -c 'set -a; . /etc/fond.env; set +a; exec "$0" "$@"' "
 rm -rf "$APP/db.sqlite3" "$APP/staticfiles" "$APP/media"
 run migrate --noinput
 run collectstatic --noinput -v0
+chmod -R a+rX "$DATA/static"
 run seed_initial
 
 say "Служба приложения"

@@ -10,5 +10,6 @@ run() { sudo -u fond bash -c 'set -a; . /etc/fond.env; set +a; exec "$0" "$@"' "
 sudo -u fond "$APP/.venv/bin/pip" install -q -r "$APP/requirements.txt"
 run migrate --noinput
 run collectstatic --noinput -v0
+chmod -R a+rX /var/lib/fond/static
 systemctl restart fond
 echo "Обновлено до версии $(git -C "$APP" log -1 --format='%h %s')"
