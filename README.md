@@ -40,7 +40,7 @@ Python 3.12+, Django 5.1, SQLite (для продакшена PostgreSQL), docxt
 python manage.py test finance
 ```
 
-## Установка на сервер (Ubuntu 22.04/24.04)
+## Установка на сервер (Ubuntu 22.04–26.04)
 Под root в консоли сервера:
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/7wbkkr97c9-crypto/-1/main/deploy/install.sh) fondcifra.ru
