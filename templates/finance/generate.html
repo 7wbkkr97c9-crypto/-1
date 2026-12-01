@@ -12,6 +12,8 @@
 <tr><td><code>счёт.number</code>, <code>счёт.bank_name</code>, <code>счёт.bik</code>, <code>счёт.corr_account</code></td><td>банковские реквизиты фонда</td></tr>
 <tr><td><code>контрагент.name</code>, <code>.inn</code>, <code>.kpp</code>, <code>.address</code>, <code>.account_number</code>, <code>.bank_name</code>, <code>.bik</code>, <code>.representative</code>, <code>.phone</code>, <code>.email</code></td><td>контрагент</td></tr>
 <tr><td><code>операция.сумма</code>, <code>операция.сумма_прописью</code>, <code>операция.дата</code>, <code>операция.назначение</code>, <code>операция.номер_пп</code>, <code>операция.статья</code></td><td>данные платежа</td></tr>
+<tr><td><code>операция.тип_платежа</code>, <code>операция.источник</code>, <code>операция.цель</code>, <code>благополучатель.name</code> (и другие поля как у контрагента)</td><td>учёт по операции</td></tr>
+<tr><td><code>{{ "{%" }} for r in расходы %}</code> … <code>r.n</code>, <code>r.дата</code>, <code>r.сумма</code>, <code>r.контрагент</code>, <code>r.благополучатель</code>, <code>r.назначение</code>, <code>r.документы</code> … <code>{{ "{%" }} endfor %}</code>; <code>израсходовано</code>, <code>израсходовано_прописью</code>, <code>остаток</code></td><td>для отчёта о целевом использовании (по целевому поступлению)</td></tr>
 <tr><td><code>проект.name</code>, <code>проект.budget</code></td><td>проект / грант</td></tr>
 </table></div>
 {% endblock %}

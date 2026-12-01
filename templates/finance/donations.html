@@ -1,0 +1,19 @@
+{% extends "finance/base.html" %}{% load humanize %}
+{% block content %}
+<h1>Целевые поступления</h1>
+<form class="card filters" method="get">
+  <div><label>Фонд</label><select name="org"><option value="">Все фонды</option>{% for o in orgs %}<option value="{{ o.pk }}" {% if o.pk|stringformat:"s" == org_id %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select></div>
+  <div><label>Показать</label><select name="open"><option value="1" {% if only_open %}selected{% endif %}>С остатком</option><option value="0" {% if not only_open %}selected{% endif %}>Все</option></select></div>
+  <button>Показать</button>
+</form>
+<div class="card"><p>Отметьте поступление как «Целевое» в карточке операции, а в расходах укажите, из какого поступления они оплачены. Отчёт о целевом использовании формируется кнопкой 📄 по поступлению (шаблон с основанием «Отчёт по целевому поступлению»).</p>
+<table><tr><th>Дата</th><th>Жертвователь / цель</th><th class="num">Поступило</th><th class="num">Израсходовано</th><th class="num">Остаток</th><th></th></tr>
+{% for r in rows %}<tr>
+<td>{{ r.d.date|date:"d.m.Y" }}<br><small>{{ r.d.account.organization.name }}</small></td>
+<td><a href="{% url 'admin:finance_transaction_change' r.d.pk %}">{{ r.d.counterparty.name|default:"—" }}</a><br><small>{{ r.d.target_purpose|default:r.d.purpose|truncatechars:80 }}</small><div class="bar"><i style="width:{% if r.pct > 100 %}100{% else %}{{ r.pct|stringformat:'s' }}{% endif %}%"></i></div></td>
+<td class="num">{{ r.d.amount|floatformat:2|intcomma }}</td><td class="num">{{ r.spent|floatformat:2|intcomma }}</td>
+<td class="num"><b>{{ r.rest|floatformat:2|intcomma }}</b></td>
+<td><a href="{% url 'generate_document' %}?transaction={{ r.d.pk }}" title="Отчёт о целевом использовании">📄</a></td></tr>
+{% empty %}<tr><td colspan="6">Нет целевых поступлений</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

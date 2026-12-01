@@ -69,6 +69,11 @@ class Category(models.Model):
     name = models.CharField("Название", max_length=200)
     kind = models.CharField("Вид", max_length=10, choices=KIND_CHOICES)
     parent = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="children", verbose_name="Родительская статья")
+    order = models.PositiveSmallIntegerField("Порядок в отчёте", default=100)
+    is_transfer = models.BooleanField(
+        "Внутренний перевод", default=False,
+        help_text="Переводы между своими счетами и размещение на депозит не попадают в доходы/расходы в аналитике и отчётах.",
+    )
     keywords = models.TextField(
         "Ключевые слова для автоподбора",
         blank=True,
@@ -78,7 +83,7 @@ class Category(models.Model):
     class Meta:
         verbose_name = "Статья"
         verbose_name_plural = "Статьи доходов и расходов"
-        ordering = ["kind", "parent__name", "name"]
+        ordering = ["kind", "order", "name"]
 
     def __str__(self):
         return f"{self.parent.name} / {self.name}" if self.parent else self.name
@@ -139,6 +144,55 @@ class Counterparty(models.Model):
         return f"{self.name} (ИНН {self.inn})" if self.inn else self.name
 
 
+class DocumentKind(models.Model):
+    """Вид подтверждающего документа: договор, ТН/УПД/Акт, письмо-запрос…"""
+
+    name = models.CharField("Название", max_length=200, unique=True)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+
+    class Meta:
+        verbose_name = "Вид документа"
+        verbose_name_plural = "Виды документов"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class PaymentType(models.Model):
+    """Тип платежа (нужды Фонда, приобретение для ФЛ, перевод д/с ЮЛ…) и обязательный пакет документов."""
+
+    name = models.CharField("Название", max_length=200, unique=True)
+    required_docs = models.ManyToManyField(DocumentKind, blank=True, verbose_name="Обязательные документы")
+    needs_beneficiary = models.BooleanField("Нужно указывать благополучателя", default=False)
+    order = models.PositiveSmallIntegerField("Порядок", default=0)
+
+    class Meta:
+        verbose_name = "Тип платежа"
+        verbose_name_plural = "Типы платежей"
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class FundingSource(models.Model):
+    """Источник средств для расхода: свободные средства, целевое пожертвование, СВО."""
+
+    name = models.CharField("Название", max_length=200, unique=True)
+    is_targeted = models.BooleanField(
+        "Целевой", default=False, help_text="Для расходов из целевых средств нужно указывать, из какого поступления они оплачены."
+    )
+
+    class Meta:
+        verbose_name = "Источник средств"
+        verbose_name_plural = "Источники средств"
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Transaction(models.Model):
     INCOME = "income"
     EXPENSE = "expense"
@@ -151,6 +205,20 @@ class Transaction(models.Model):
     category = models.ForeignKey(Category, null=True, blank=True, on_delete=models.PROTECT, related_name="transactions", verbose_name="Статья")
     project = models.ForeignKey(Project, null=True, blank=True, on_delete=models.SET_NULL, related_name="transactions", verbose_name="Проект")
     counterparty = models.ForeignKey(Counterparty, null=True, blank=True, on_delete=models.SET_NULL, related_name="transactions", verbose_name="Контрагент")
+    payment_type = models.ForeignKey(PaymentType, null=True, blank=True, on_delete=models.PROTECT, related_name="transactions", verbose_name="Тип платежа")
+    funding_source = models.ForeignKey(FundingSource, null=True, blank=True, on_delete=models.PROTECT, related_name="transactions", verbose_name="Источник средств")
+    target_donation = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="target_expenses",
+        limit_choices_to={"direction": "income", "is_targeted": True},
+        verbose_name="Из какого целевого поступления",
+    )
+    is_targeted = models.BooleanField("Целевое поступление", default=False, help_text="Для поступлений: по нему нужно отчитываться о целевом использовании.")
+    target_purpose = models.CharField("Цель / программа", max_length=300, blank=True, help_text="Например: «СВО», «Минсельхоз», «помощь Иванову И.И.»")
+    beneficiary = models.ForeignKey(
+        Counterparty, null=True, blank=True, on_delete=models.SET_NULL, related_name="benefits",
+        verbose_name="Благополучатель / заявитель",
+    )
+    card_printed = models.BooleanField("Карточка платежа распечатана", default=False)
     purpose = models.TextField("Назначение платежа", blank=True)
     doc_number = models.CharField("№ документа", max_length=50, blank=True)
     external_id = models.CharField("Ключ импорта", max_length=200, blank=True, db_index=True, editable=False)
@@ -171,6 +239,45 @@ class Transaction(models.Model):
     def organization(self):
         return self.account.organization
 
+    # --- целевые пожертвования ---
+    def target_spent(self):
+        return self.target_expenses.aggregate(s=Sum("amount"))["s"] or Decimal(0)
+
+    def target_remaining(self):
+        return self.amount - self.target_spent()
+
+    # --- пакет документов ---
+    def missing_docs(self):
+        if not self.payment_type_id:
+            return []
+        have = {d.kind_id for d in self.documents.all() if d.received}
+        return [k for k in self.payment_type.required_docs.all() if k.pk not in have]
+
+
+class TransactionDocument(models.Model):
+    """Подтверждающий документ по операции."""
+
+    transaction = models.ForeignKey(Transaction, on_delete=models.CASCADE, related_name="documents", verbose_name="Операция")
+    kind = models.ForeignKey(DocumentKind, on_delete=models.PROTECT, verbose_name="Вид")
+    number = models.CharField("Номер", max_length=100, blank=True)
+    date = models.DateField("Дата", null=True, blank=True)
+    received = models.BooleanField("Есть в наличии", default=True)
+    file = models.FileField("Скан", upload_to="scans/%Y/%m/", blank=True)
+    comment = models.CharField("Комментарий", max_length=300, blank=True)
+
+    class Meta:
+        verbose_name = "Документ по операции"
+        verbose_name_plural = "Документы по операции"
+        ordering = ["kind__order"]
+
+    def __str__(self):
+        parts = [self.kind.name]
+        if self.number:
+            parts.append(f"№ {self.number}")
+        if self.date:
+            parts.append(f"от {self.date:%d.%m.%Y}")
+        return " ".join(parts)
+
 
 class DocumentTemplate(models.Model):
     """Шаблон документа .docx с полями {{ ... }} (синтаксис docxtpl / Jinja2)."""
@@ -179,12 +286,17 @@ class DocumentTemplate(models.Model):
         ("transaction", "По операции"),
         ("counterparty", "По контрагенту"),
         ("project", "По проекту"),
+        ("donation", "Отчёт по целевому поступлению"),
         ("free", "Свободный (только фонд)"),
     ]
 
     name = models.CharField("Название", max_length=200)
     source = models.CharField("Основание", max_length=20, choices=SOURCE_CHOICES, default="transaction")
     file = models.FileField("Файл шаблона (.docx)", upload_to="templates/")
+    number_pattern = models.CharField(
+        "Шаблон номера", max_length=100, blank=True,
+        help_text="Для автонумерации. {n} — порядковый номер в году по фонду, {date} — дата (дд.мм). Пример: «ДП {n}/ТМЦ от {date}»",
+    )
     description = models.TextField("Описание", blank=True)
 
     class Meta:
@@ -194,6 +306,12 @@ class DocumentTemplate(models.Model):
 
     def __str__(self):
         return self.name
+
+    def next_number(self, organization, doc_date):
+        n = GeneratedDocument.objects.filter(template=self, organization=organization, date__year=doc_date.year).count() + 1
+        if not self.number_pattern:
+            return str(n)
+        return self.number_pattern.replace("{n}", str(n)).replace("{date}", doc_date.strftime("%d.%m"))
 
 
 class GeneratedDocument(models.Model):

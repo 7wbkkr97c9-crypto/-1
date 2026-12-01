@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django import forms
@@ -33,7 +33,7 @@ def dashboard(request):
     d_from, d_to = _period(request)
 
     accounts = Account.objects.filter(is_active=True).select_related("organization")
-    tx = Transaction.objects.filter(date__gte=d_from, date__lte=d_to)
+    tx = Transaction.objects.filter(date__gte=d_from, date__lte=d_to).exclude(category__is_transfer=True)
     if org_id:
         accounts = accounts.filter(organization_id=org_id)
         tx = tx.filter(account__organization_id=org_id)
@@ -62,6 +62,21 @@ def dashboard(request):
             for r in rows
         ]
 
+    def by_field(field):
+        rows = tx.filter(direction=Transaction.EXPENSE).values(field).annotate(s=Sum("amount")).order_by("-s")
+        total = sum(r["s"] for r in rows) or 1
+        return [{"name": r[field] or "— не указано —", "sum": r["s"], "pct": round(float(r["s"] / total * 100), 1)} for r in rows]
+
+    donations = Transaction.objects.filter(direction=Transaction.INCOME, is_targeted=True).select_related("counterparty", "account__organization")
+    if org_id:
+        donations = donations.filter(account__organization_id=org_id)
+    open_donations = [d for d in donations if d.target_remaining() > 0]
+
+    exp_tx = Transaction.objects.filter(direction=Transaction.EXPENSE, date__gte=d_from, date__lte=d_to).exclude(category__is_transfer=True)
+    if org_id:
+        exp_tx = exp_tx.filter(account__organization_id=org_id)
+    missing_docs = sum(1 for t in exp_tx.filter(payment_type__isnull=False).prefetch_related("documents", "payment_type__required_docs") if t.missing_docs())
+
     projects = Project.objects.filter(is_active=True)
     if org_id:
         projects = projects.filter(organization_id=org_id)
@@ -76,7 +91,12 @@ def dashboard(request):
         "income": income,
         "expense": expense,
         "net": income - expense,
-        "uncategorized": tx.filter(category__isnull=True).count(),
+        "uncategorized": Transaction.objects.filter(date__gte=d_from, date__lte=d_to, category__isnull=True).filter(**({"account__organization_id": org_id} if org_id else {})).count(),
+        "no_type": exp_tx.filter(payment_type__isnull=True).count(),
+        "missing_docs": missing_docs,
+        "by_type": by_field("payment_type__name"),
+        "by_source": by_field("funding_source__name"),
+        "open_donations": open_donations,
         "monthly_labels": list(monthly.keys()),
         "monthly_income": [v["income"] for v in monthly.values()],
         "monthly_expense": [v["expense"] for v in monthly.values()],
@@ -119,7 +139,7 @@ def import_view(request):
 class GenerateForm(forms.Form):
     template = forms.ModelChoiceField(DocumentTemplate.objects.all(), label="Шаблон")
     organization = forms.ModelChoiceField(Organization.objects.all(), label="Фонд")
-    number = forms.CharField(label="Номер документа", required=False)
+    number = forms.CharField(label="Номер документа", required=False, help_text="Оставьте пустым — номер присвоится автоматически по шаблону номера.")
     date = forms.DateField(label="Дата документа", initial=date.today, widget=forms.DateInput(attrs={"type": "date"}))
     transaction = forms.ModelChoiceField(Transaction.objects.select_related("account"), label="Операция", required=False)
     counterparty = forms.ModelChoiceField(Counterparty.objects.all(), label="Контрагент", required=False)
@@ -137,6 +157,8 @@ def generate_document(request):
     if request.method == "POST" and form.is_valid():
         cd = form.cleaned_data
         try:
+            if not cd["number"]:
+                cd["number"] = cd["template"].next_number(cd["organization"], cd["date"])
             gd = documents.generate(
                 cd["template"], cd["organization"], cd["number"], cd["date"],
                 transaction=cd["transaction"], counterparty=cd["counterparty"], project=cd["project"],
@@ -146,3 +168,106 @@ def generate_document(request):
         else:
             return FileResponse(gd.file.open("rb"), as_attachment=True, filename=gd.file.name.rsplit("/", 1)[-1])
     return render(request, "finance/generate.html", {"form": form})
+
+
+QUARTERS = {1: (1, 3), 2: (4, 6), 3: (7, 9), 4: (10, 12)}
+
+
+def _quarter_bounds(year, q):
+    import calendar
+    m1, m2 = QUARTERS[q]
+    return date(year, m1, 1), date(year, m2, calendar.monthrange(year, m2)[1])
+
+
+@staff_member_required
+def quarter_report(request):
+    """Отчёт о деятельности фонда за квартал (поступления и расходы по статьям)."""
+    today = date.today()
+    orgs = Organization.objects.all()
+    org = get_object_or_404(Organization, pk=request.GET.get("org")) if request.GET.get("org") else orgs.first()
+    year = int(request.GET.get("year") or today.year)
+    q = int(request.GET.get("q") or (today.month - 1) // 3 + 1)
+    d_from, d_to = _quarter_bounds(year, q)
+
+    tx = Transaction.objects.filter(account__organization=org, date__gte=d_from, date__lte=d_to).exclude(category__is_transfer=True)
+    def lines(direction):
+        cats = list(Category.objects.filter(kind=direction, is_transfer=False, parent__isnull=True).order_by("order", "name"))
+        out = []
+        for c in cats:
+            s = tx.filter(direction=direction).filter(Q(category=c) | Q(category__parent=c)).aggregate(s=Sum("amount"))["s"] or Decimal(0)
+            out.append({"name": c.name, "sum": s})
+        none = tx.filter(direction=direction, category__isnull=True).aggregate(s=Sum("amount"))["s"]
+        if none:
+            out.append({"name": "Без статьи", "sum": none})
+        return out, sum((r["sum"] for r in out), Decimal(0))
+
+    income, inc_total = lines(Transaction.INCOME)
+    expense, exp_total = lines(Transaction.EXPENSE)
+    accounts = [(a, a.balance(d_from - timedelta(days=1)), a.balance(d_to)) for a in org.accounts.filter(is_active=True)] if org else []
+
+    if request.GET.get("format") == "xlsx":
+        return _quarter_xlsx(org, year, q, income, inc_total, expense, exp_total, accounts)
+
+    return render(request, "finance/quarter.html", {
+        "orgs": orgs, "org": org, "year": year, "q": q, "d_from": d_from, "d_to": d_to,
+        "income": income, "inc_total": inc_total, "expense": expense, "exp_total": exp_total,
+        "accounts": accounts, "years": range(2026, today.year + 2),
+    })
+
+
+def _quarter_xlsx(org, year, q, income, inc_total, expense, exp_total, accounts):
+    import io
+    from django.http import HttpResponse
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = f"{q} кв {year}"
+    ws.append([f"Отчёт о деятельности фонда {org.name} за {q} квартал {year} года"])
+    ws["A1"].font = Font(bold=True, size=13)
+    ws.append([])
+    ws.append(["№ п/п", "Поступления", "Сумма", "№ п/п", "Расход", "Сумма"])
+    for c in ws[3]:
+        c.font = Font(bold=True)
+    for i in range(max(len(income), len(expense))):
+        row = []
+        row += [i + 1, income[i]["name"], float(income[i]["sum"])] if i < len(income) else ["", "", ""]
+        row += [i + 1, expense[i]["name"], float(expense[i]["sum"])] if i < len(expense) else ["", "", ""]
+        ws.append(row)
+    ws.append(["", "Итого", float(inc_total), "", "Итого", float(exp_total)])
+    for c in ws[ws.max_row]:
+        c.font = Font(bold=True)
+    ws.append([])
+    ws.append(["", "Счёт", "Остаток на начало", "", "Остаток на конец"])
+    for a, b1, b2 in accounts:
+        ws.append(["", a.name, float(b1), "", float(b2)])
+    for col, w in zip("ABCDEF", [7, 45, 16, 7, 55, 16]):
+        ws.column_dimensions[col].width = w
+    for row in ws.iter_rows(min_row=4):
+        for c in row:
+            if isinstance(c.value, float):
+                c.number_format = "# ##0.00"
+    buf = io.BytesIO()
+    wb.save(buf)
+    resp = HttpResponse(buf.getvalue(), content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    resp["Content-Disposition"] = f'attachment; filename="report_q{q}_{year}.xlsx"'
+    return resp
+
+
+@staff_member_required
+def donations_report(request):
+    """Целевые поступления: сколько израсходовано и сколько осталось."""
+    orgs = Organization.objects.all()
+    org_id = request.GET.get("org", "")
+    only_open = request.GET.get("open", "1") == "1"
+    qs = Transaction.objects.filter(direction=Transaction.INCOME, is_targeted=True).select_related("counterparty", "account__organization").prefetch_related("target_expenses__counterparty")
+    if org_id:
+        qs = qs.filter(account__organization_id=org_id)
+    rows = []
+    for d in qs.order_by("date"):
+        spent = d.target_spent()
+        if only_open and spent >= d.amount:
+            continue
+        rows.append({"d": d, "spent": spent, "rest": d.amount - spent, "pct": round(float(spent / d.amount * 100), 1) if d.amount else 0})
+    return render(request, "finance/donations.html", {"orgs": orgs, "org_id": org_id, "only_open": only_open, "rows": rows})

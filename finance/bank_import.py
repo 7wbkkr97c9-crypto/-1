@@ -61,7 +61,7 @@ def _date(value: str):
 
 def _match_category(direction, text):
     text = text.lower()
-    for cat in Category.objects.filter(kind=direction).exclude(keywords=""):
+    for cat in Category.objects.filter(kind=direction).exclude(keywords="").order_by("-is_transfer", "name"):
         for kw in cat.keywords.split(","):
             kw = kw.strip().lower()
             if kw and kw in text:
@@ -121,7 +121,11 @@ def import_statement(raw: bytes, account, dry_run=False):
             stats["skipped_duplicates"] += 1
             continue
 
-        category = _match_category(direction, f"{purpose} {cp_args[0]}")
+        own_inn = account.organization.inn
+        if own_inn and cp_args[1] == own_inn:  # платёж самим себе — перевод между своими счетами
+            category = Category.objects.filter(kind=direction, is_transfer=True, name__startswith="Перевод").first()
+        else:
+            category = _match_category(direction, f"{purpose} {cp_args[0]}")
         if category is None:
             stats["uncategorized"] += 1
         stats["rows"].append({"date": op_date, "direction": direction, "amount": amount, "cp": cp_args[0], "purpose": purpose, "category": category})

@@ -1,0 +1,24 @@
+{% extends "finance/base.html" %}{% load humanize %}
+{% block content %}
+<h1>Отчёт о деятельности фонда</h1>
+<form class="card filters" method="get">
+  <div><label>Фонд</label><select name="org">{% for o in orgs %}<option value="{{ o.pk }}" {% if o == org %}selected{% endif %}>{{ o.name }}</option>{% endfor %}</select></div>
+  <div><label>Квартал</label><select name="q">{% for n in "1234" %}<option value="{{ n }}" {% if n|add:0 == q %}selected{% endif %}>{{ n }} квартал</option>{% endfor %}</select></div>
+  <div><label>Год</label><select name="year">{% for y in years %}<option value="{{ y|stringformat:'d' }}" {% if y == year %}selected{% endif %}>{{ y|stringformat:"d" }}</option>{% endfor %}</select></div>
+  <button>Показать</button>
+  <button name="format" value="xlsx" style="background:#fff;color:var(--accent)">Скачать Excel</button>
+</form>
+<div class="card">
+<h2>{{ org.name }} · {{ q }} квартал {{ year|stringformat:"d" }} года ({{ d_from|date:"d.m.Y" }} – {{ d_to|date:"d.m.Y" }})</h2>
+<div class="grid">
+<table><tr><th>№</th><th>Поступления</th><th class="num">Сумма</th></tr>
+{% for r in income %}<tr><td>{{ forloop.counter }}</td><td>{{ r.name }}</td><td class="num">{{ r.sum|floatformat:2|intcomma }}</td></tr>{% endfor %}
+<tr><th></th><th>Итого</th><th class="num">{{ inc_total|floatformat:2|intcomma }}</th></tr></table>
+<table><tr><th>№</th><th>Расход</th><th class="num">Сумма</th></tr>
+{% for r in expense %}<tr><td>{{ forloop.counter }}</td><td>{{ r.name }}</td><td class="num">{{ r.sum|floatformat:2|intcomma }}</td></tr>{% endfor %}
+<tr><th></th><th>Итого</th><th class="num">{{ exp_total|floatformat:2|intcomma }}</th></tr></table>
+</div></div>
+<div class="card"><h2>Остатки по счетам</h2><table><tr><th>Счёт</th><th class="num">На начало квартала</th><th class="num">На конец квартала</th></tr>
+{% for a, b1, b2 in accounts %}<tr><td>{{ a.name }}</td><td class="num">{{ b1|floatformat:2|intcomma }}</td><td class="num">{{ b2|floatformat:2|intcomma }}</td></tr>{% endfor %}
+</table><p><small>Переводы между своими счетами и размещение на депозит в доходы и расходы не включаются.</small></p></div>
+{% endblock %}

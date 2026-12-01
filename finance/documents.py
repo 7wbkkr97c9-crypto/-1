@@ -75,7 +75,27 @@ def build_context(organization, number, doc_date, transaction=None, counterparty
             "назначение": transaction.purpose,
             "номер_пп": transaction.doc_number,
             "статья": str(transaction.category or ""),
+            "тип_платежа": str(transaction.payment_type or ""),
+            "источник": str(transaction.funding_source or ""),
+            "цель": transaction.target_purpose,
+            "документы": [str(d) for d in transaction.documents.all()],
         }
+        ctx["благополучатель"] = _obj(transaction.beneficiary, CP_FIELDS)
+        if transaction.direction == "income" and transaction.is_targeted:
+            exps = list(transaction.target_expenses.select_related("counterparty", "beneficiary").order_by("date"))
+            spent = sum((e.amount for e in exps), Decimal(0))
+            ctx["расходы"] = [
+                {
+                    "n": i, "дата": e.date.strftime("%d.%m.%Y"), "сумма": money(e.amount),
+                    "контрагент": e.counterparty.name if e.counterparty else "",
+                    "благополучатель": e.beneficiary.name if e.beneficiary else "",
+                    "назначение": e.purpose, "документы": "; ".join(str(d) for d in e.documents.all()),
+                }
+                for i, e in enumerate(exps, 1)
+            ]
+            ctx["израсходовано"] = money(spent)
+            ctx["израсходовано_прописью"] = money_words(spent)
+            ctx["остаток"] = money(transaction.amount - spent)
     if extra:
         ctx.update(extra)
     return ctx

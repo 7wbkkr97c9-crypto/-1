@@ -8,6 +8,8 @@
   <button>Показать</button>
 </form>
 
+{% if no_type %}<div class="card warn">Расходов без типа платежа: <b>{{ no_type }}</b>. <a href="{% url 'admin:finance_transaction_changelist' %}?docs=notype">Заполнить →</a></div>{% endif %}
+{% if missing_docs %}<div class="card warn">Расходов с неполным пакетом документов: <b>{{ missing_docs }}</b>. <a href="{% url 'admin:finance_transaction_changelist' %}?docs=missing">Посмотреть →</a></div>{% endif %}
 {% if uncategorized %}<div class="card warn">Операций без статьи за период: <b>{{ uncategorized }}</b>. <a href="{% url 'admin:finance_transaction_changelist' %}?category__isempty=1">Разнести →</a></div>{% endif %}
 
 <div class="grid">
@@ -28,6 +30,18 @@
     <td class="num">{{ x.spent|floatformat:0|intcomma }}{% if x.p.budget %} / {{ x.p.budget|floatformat:0|intcomma }}<br><small>{{ x.pct }}%</small>{% endif %}</td></tr>
     {% empty %}<tr><td>Нет активных проектов</td></tr>{% endfor %}
   </table></div>
+</div>
+
+<div class="grid">
+  <div class="card"><h2>Расходы по типам платежей</h2><table>
+    {% for r in by_type %}<tr><td>{{ r.name }}<div class="bar"><i style="width:{{ r.pct|stringformat:'s' }}%"></i></div></td><td class="num">{{ r.sum|floatformat:2|intcomma }}<br><small>{{ r.pct }}%</small></td></tr>{% empty %}<tr><td>Нет данных</td></tr>{% endfor %}
+  </table></div>
+  <div class="card"><h2>Расходы по источникам средств</h2><table>
+    {% for r in by_source %}<tr><td>{{ r.name }}<div class="bar"><i style="width:{{ r.pct|stringformat:'s' }}%"></i></div></td><td class="num">{{ r.sum|floatformat:2|intcomma }}<br><small>{{ r.pct }}%</small></td></tr>{% empty %}<tr><td>Нет данных</td></tr>{% endfor %}
+  </table>
+  <h2 style="margin-top:18px">Неизрасходованные целевые поступления</h2><table>
+    {% for d in open_donations %}<tr><td>{{ d.counterparty.name|default:d.purpose|truncatechars:45 }}<br><small>{{ d.date|date:"d.m.Y" }} · {{ d.target_purpose }}</small></td><td class="num">{{ d.target_remaining|floatformat:2|intcomma }}</td></tr>{% empty %}<tr><td>Нет</td></tr>{% endfor %}
+  </table><p><a href="{% url 'donations_report' %}">Все целевые →</a></p></div>
 </div>
 
 <div class="grid">
