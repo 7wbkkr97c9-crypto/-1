@@ -64,7 +64,11 @@ say "Python-окружение и миграции"
 sudo -u fond python3 -m venv "$APP/.venv"
 sudo -u fond "$APP/.venv/bin/pip" install -q --upgrade pip
 sudo -u fond "$APP/.venv/bin/pip" install -q -r "$APP/requirements.txt"
-run() { sudo -u fond --preserve-env "$APP/.venv/bin/python" "$APP/manage.py" "$@"; }
+# Запуск manage.py от пользователя fond с настройками из /etc/fond.env
+# (не через --preserve-env: в Ubuntu 26.04 sudo-rs его не поддерживает)
+run() { sudo -u fond bash -c 'set -a; . /etc/fond.env; set +a; exec "$0" "$@"' "$APP/.venv/bin/python" "$APP/manage.py" "$@"; }
+# Убираем случайно созданную временную базу SQLite (ранняя версия скрипта)
+rm -rf "$APP/db.sqlite3" "$APP/staticfiles" "$APP/media"
 run migrate --noinput
 run collectstatic --noinput -v0
 run seed_initial

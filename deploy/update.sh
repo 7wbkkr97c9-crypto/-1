@@ -6,9 +6,9 @@ APP=/opt/fond
 git -C "$APP" fetch -q origin main
 git -C "$APP" reset -q --hard origin/main
 chown -R fond:fond "$APP"
-set -a; . /etc/fond.env; set +a
+run() { sudo -u fond bash -c 'set -a; . /etc/fond.env; set +a; exec "$0" "$@"' "$APP/.venv/bin/python" "$APP/manage.py" "$@"; }
 sudo -u fond "$APP/.venv/bin/pip" install -q -r "$APP/requirements.txt"
-sudo -u fond --preserve-env "$APP/.venv/bin/python" "$APP/manage.py" migrate --noinput
-sudo -u fond --preserve-env "$APP/.venv/bin/python" "$APP/manage.py" collectstatic --noinput -v0
+run migrate --noinput
+run collectstatic --noinput -v0
 systemctl restart fond
 echo "Обновлено до версии $(git -C "$APP" log -1 --format='%h %s')"
